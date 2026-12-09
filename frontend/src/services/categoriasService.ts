@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface Categoria {
   id: string;
@@ -9,11 +9,8 @@ export interface Categoria {
 
 export async function fetchCategoriasApi(): Promise<Categoria[]> {
   try {
-    const res = await fetch(`${API_URL}/categorias`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/categorias`);
     if (res.status === 401) {
-      handleUnauthorized(res);
       return [];
     }
     if (res.ok) {
@@ -27,13 +24,10 @@ export async function fetchCategoriasApi(): Promise<Categoria[]> {
 }
 
 export async function createCategoriaApi(categoria: Omit<Categoria, 'id' | 'createdAt'>): Promise<Categoria> {
-  const res = await fetch(`${API_URL}/categorias`, {
+  const res = await authFetch(`${API_URL}/categorias`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(categoria),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
@@ -44,12 +38,9 @@ export async function createCategoriaApi(categoria: Omit<Categoria, 'id' | 'crea
 }
 
 export async function deleteCategoriaApi(id: string): Promise<boolean> {
-  const res = await fetch(`${API_URL}/categorias/${id}`, {
+  const res = await authFetch(`${API_URL}/categorias/${id}`, {
     method: 'DELETE',
-    headers: getAuthHeaders(),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   return res.ok;
 }

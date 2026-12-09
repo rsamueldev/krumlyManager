@@ -1,5 +1,6 @@
-﻿import { Body, Controller, Get, HttpCode, HttpStatus, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Request, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { LoginUsuarioUseCase } from '../../application/use-cases/login-usuario.use-case';
+import { RefreshTokenUseCase } from '../../application/use-cases/refresh-token.use-case';
 import { RegistrarUsuarioUseCase } from '../../application/use-cases/registrar-usuario.use-case';
 import { RolUsuario } from '../../domain/entities/usuario.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -9,6 +10,10 @@ import { RolesGuard } from '../auth/roles.guard';
 class LoginDto {
   email!: string;
   password!: string;
+}
+
+class RefreshDto {
+  refreshToken!: string;
 }
 
 class RegistrarDto {
@@ -23,6 +28,7 @@ export class AuthController {
   constructor(
     private readonly loginUsuarioUseCase: LoginUsuarioUseCase,
     private readonly registrarUsuarioUseCase: RegistrarUsuarioUseCase,
+    private readonly refreshTokenUseCase: RefreshTokenUseCase,
   ) {}
 
   @Post('login')
@@ -32,6 +38,16 @@ export class AuthController {
       email: dto.email,
       passwordPlana: dto.password,
     });
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(@Body() dto: RefreshDto) {
+    try {
+      return await this.refreshTokenUseCase.execute(dto.refreshToken);
+    } catch {
+      throw new UnauthorizedException('Sesión expirada o refresh token inválido');
+    }
   }
 
   @Post('register')

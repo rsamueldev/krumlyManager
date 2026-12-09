@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { API_URL } from '../services/api';
+import { API_URL, clearAuthSession } from '../services/api';
 
 export interface UsuarioAuth {
   id: string;
@@ -28,6 +28,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [cargando, setCargando] = useState(false);
 
+  useEffect(() => {
+    const onTokenRefreshed = (event: Event) => {
+      const customEvent = event as CustomEvent<{ accessToken?: string; usuario?: UsuarioAuth }>;
+      if (customEvent.detail?.accessToken) {
+        setToken(customEvent.detail.accessToken);
+      }
+      if (customEvent.detail?.usuario) {
+        setUsuario(customEvent.detail.usuario);
+      }
+    };
+
+    const onAuthExpired = () => {
+      setToken(null);
+      setUsuario(null);
+    };
+
+    window.addEventListener('krumly:token-refreshed', onTokenRefreshed);
+    window.addEventListener('krumly:auth-expired', onAuthExpired);
+    return () => {
+      window.removeEventListener('krumly:token-refreshed', onTokenRefreshed);
+      window.removeEventListener('krumly:auth-expired', onAuthExpired);
+    };
+  }, []);
+
   const login = async (email: string, password: string) => {
     setCargando(true);
     try {
@@ -44,6 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const data = await res.json();
       const accessToken = data.accessToken || data.token;
+      const refreshToken = data.refreshToken;
       const user = data.usuario || data.user;
 
       if (!accessToken) {
@@ -54,6 +79,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUsuario(user);
 
       localStorage.setItem('krumly_token', accessToken);
+      if (refreshToken) {
+        localStorage.setItem('krumly_refresh_token', refreshToken);
+      }
       localStorage.setItem('krumly_user', JSON.stringify(user));
     } finally {
       setCargando(false);
@@ -63,8 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     setToken(null);
     setUsuario(null);
-    localStorage.removeItem('krumly_token');
-    localStorage.removeItem('krumly_user');
+    clearAuthSession();
   };
 
   return (

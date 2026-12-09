@@ -47,6 +47,22 @@ export interface HornearLoteInput {
   galletasSeleccionadas?: Array<{ productoId: string; cantidad: number }>;
 }
 
+export interface BatchProduccionItem {
+  productoId: string;
+  cantidad: number;
+}
+
+export interface SimularProduccionBatchResultado {
+  puedoProducir: boolean;
+  consumoInsumos: ConsumoInsumoEstimado[];
+}
+
+export interface SimularHorneadoBatchResultado {
+  puedoHornear: boolean;
+  consumoCongelador: ConsumoCongeladorItem[];
+  consumoEmpaque: ConsumoInsumoEstimado[];
+}
+
 export interface ProduccionRepositoryPort {
   registrarLote(data: {
     productoId: string;
@@ -57,6 +73,14 @@ export interface ProduccionRepositoryPort {
 
   simularProduccion(productoId: string, cantidadAProducir: number): Promise<SimularProduccionResultado>;
 
+  simularProduccionBatch(items: BatchProduccionItem[]): Promise<SimularProduccionBatchResultado>;
+
+  registrarLotesBatch(data: {
+    items: BatchProduccionItem[];
+    usuarioId: string;
+    notas?: string;
+  }): Promise<LoteProduccionEntity[]>;
+
   hornearLote(data: HornearLoteInput): Promise<LoteProduccionEntity>;
 
   simularHorneado(
@@ -64,6 +88,14 @@ export interface ProduccionRepositoryPort {
     cantidad: number,
     galletasSeleccionadas?: Array<{ productoId: string; cantidad: number }>,
   ): Promise<SimularHorneadoResultado>;
+
+  simularHorneadoBatch(items: BatchProduccionItem[]): Promise<SimularHorneadoBatchResultado>;
+
+  hornearLotesBatch(data: {
+    items: BatchProduccionItem[];
+    usuarioId: string;
+    notas?: string;
+  }): Promise<LoteProduccionEntity[]>;
 
   obtenerHistorialLotes(limit?: number): Promise<LoteProduccionEntity[]>;
 }

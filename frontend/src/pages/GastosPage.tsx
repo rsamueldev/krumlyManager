@@ -49,7 +49,7 @@ export const GastosPage: React.FC = () => {
   const [modalAbierto, setModalAbierto] = useState<boolean>(false);
   const [tipoGasto, setTipoGasto] = useState<TipoGasto>('fijo');
   const [concepto, setConcepto] = useState<string>('');
-  const [montoUsd, setMontoUsd] = useState<number>(10);
+  const [montoUsd, setMontoUsd] = useState<number | ''>(10);
   const [categoriaId, setCategoriaId] = useState<string>('');
   const [metodoPago, setMetodoPago] = useState<string>('efectivo_usd');
   const [fechaGasto, setFechaGasto] = useState<string>(() => new Date().toISOString().slice(0, 10));
@@ -81,7 +81,7 @@ export const GastosPage: React.FC = () => {
   }, [categorias]);
 
   const montoVesCalculado = useMemo(() => {
-    return convertirUSDToVES(montoUsd || 0);
+    return convertirUSDToVES(Number(montoUsd) || 0);
   }, [montoUsd, convertirUSDToVES]);
 
   const abrirModalNuevo = () => {
@@ -107,7 +107,7 @@ export const GastosPage: React.FC = () => {
       setErrorModal('El concepto del gasto es obligatorio.');
       return;
     }
-    if (montoUsd <= 0) {
+    if ((Number(montoUsd) || 0) <= 0) {
       setErrorModal('El monto en USD debe ser mayor a cero.');
       return;
     }
@@ -542,7 +542,11 @@ export const GastosPage: React.FC = () => {
                     min="0.01"
                     step="0.01"
                     value={montoUsd}
-                    onChange={(e) => setMontoUsd(Math.max(0, Number(e.target.value)))}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setMontoUsd(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    onBlur={() => {
+                      if (montoUsd === '' || Number(montoUsd) < 0.01) setMontoUsd(1);
+                    }}
                     className="w-full px-3.5 py-2.5 bg-krumly-cream/30 border border-krumly-border rounded-xl text-xs font-extrabold text-krumly-chocolate focus:ring-2 focus:ring-krumly-red outline-none"
                     required
                   />

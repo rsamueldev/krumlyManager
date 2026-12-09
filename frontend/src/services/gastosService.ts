@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export type TipoGasto = 'fijo' | 'variable';
 
@@ -38,11 +38,7 @@ export interface RegistrarGastoDto {
 
 export async function fetchGastosApi(): Promise<Gasto[]> {
   try {
-    const res = await fetch(`${API_URL}/gastos`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.status === 401) handleUnauthorized(res);
+    const res = await authFetch(`${API_URL}/gastos`);
 
     if (res.ok) {
       const data = await res.json();
@@ -55,13 +51,10 @@ export async function fetchGastosApi(): Promise<Gasto[]> {
 }
 
 export async function createGastoApi(dto: RegistrarGastoDto): Promise<Gasto> {
-  const res = await fetch(`${API_URL}/gastos`, {
+  const res = await authFetch(`${API_URL}/gastos`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(dto),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -75,12 +68,9 @@ export async function createGastoApi(dto: RegistrarGastoDto): Promise<Gasto> {
 }
 
 export async function deleteGastoApi(id: string): Promise<boolean> {
-  const res = await fetch(`${API_URL}/gastos/${id}`, {
+  const res = await authFetch(`${API_URL}/gastos/${id}`, {
     method: 'DELETE',
-    headers: getAuthHeaders(),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));

@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders } from './api';
+import { API_URL, authFetch } from './api';
 import { InsumoItem } from './recetasService';
 
 export interface ProductoInsumoAdicional {
@@ -56,9 +56,7 @@ export interface Producto {
 
 export async function fetchProductosApi(): Promise<Producto[]> {
   try {
-    const res = await fetch(`${API_URL}/productos`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/productos`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) return data;
@@ -72,9 +70,8 @@ export async function fetchProductosApi(): Promise<Producto[]> {
 export async function createProductoApi(producto: Partial<Producto>): Promise<Producto> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/productos`, {
+    res = await authFetch(`${API_URL}/productos`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(producto),
     });
   } catch (err: any) {
@@ -98,9 +95,8 @@ export async function createProductoApi(producto: Partial<Producto>): Promise<Pr
 export async function updateProductoApi(id: string, producto: Partial<Producto>): Promise<Producto> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/productos/${id}`, {
+    res = await authFetch(`${API_URL}/productos/${id}`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(producto),
     });
   } catch (err: any) {
@@ -124,9 +120,8 @@ export async function updateProductoApi(id: string, producto: Partial<Producto>)
 export async function deleteProductoApi(id: string): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/productos/${id}`, {
+    res = await authFetch(`${API_URL}/productos/${id}`, {
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
   } catch (err: any) {
     throw new Error('No se pudo conectar con el servidor NestJS (Backend).');

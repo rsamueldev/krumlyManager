@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface ConsumoInsumoEstimado {
   insumoId: string;
@@ -74,11 +74,7 @@ export async function simularProduccionApi(
     cantidad: cantidadAProducir.toString(),
   });
 
-  const res = await fetch(`${API_URL}/produccion/simular?${params.toString()}`, {
-    headers: getAuthHeaders(),
-  });
-
-  if (res.status === 401) handleUnauthorized(res);
+  const res = await authFetch(`${API_URL}/produccion/simular?${params.toString()}`);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -97,11 +93,7 @@ export async function simularHorneadoApi(
     cantidad: cantidadAHornear.toString(),
   });
 
-  const res = await fetch(`${API_URL}/produccion/simular-horneado?${params.toString()}`, {
-    headers: getAuthHeaders(),
-  });
-
-  if (res.status === 401) handleUnauthorized(res);
+  const res = await authFetch(`${API_URL}/produccion/simular-horneado?${params.toString()}`);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -112,13 +104,10 @@ export async function simularHorneadoApi(
 }
 
 export async function registrarLoteApi(dto: RegistrarLoteDto): Promise<LoteProduccion> {
-  const res = await fetch(`${API_URL}/produccion/lotes`, {
+  const res = await authFetch(`${API_URL}/produccion/lotes`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(dto),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -132,13 +121,10 @@ export async function registrarLoteApi(dto: RegistrarLoteDto): Promise<LoteProdu
 }
 
 export async function hornearLoteApi(dto: HornearLoteDto): Promise<LoteProduccion> {
-  const res = await fetch(`${API_URL}/produccion/hornear`, {
+  const res = await authFetch(`${API_URL}/produccion/hornear`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(dto),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -151,13 +137,97 @@ export async function hornearLoteApi(dto: HornearLoteDto): Promise<LoteProduccio
   return await res.json();
 }
 
+export interface BatchProduccionItem {
+  productoId: string;
+  cantidad: number;
+}
+
+export interface SimularProduccionBatchResultado {
+  puedoProducir: boolean;
+  consumoInsumos: ConsumoInsumoEstimado[];
+}
+
+export interface SimularHorneadoBatchResultado {
+  puedoHornear: boolean;
+  consumoCongelador: ConsumoCongeladorItem[];
+  consumoEmpaque: ConsumoInsumoEstimado[];
+}
+
+export async function simularProduccionBatchApi(
+  items: BatchProduccionItem[],
+): Promise<SimularProduccionBatchResultado> {
+  const res = await authFetch(`${API_URL}/produccion/simular-batch`, {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Error al simular la tanda de producción');
+  }
+
+  return await res.json();
+}
+
+export async function registrarLotesBatchApi(
+  items: BatchProduccionItem[],
+  notas?: string,
+): Promise<LoteProduccion[]> {
+  const res = await authFetch(`${API_URL}/produccion/lotes-batch`, {
+    method: 'POST',
+    body: JSON.stringify({ items, notas }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    const message = Array.isArray(errorData.message)
+      ? errorData.message.join(', ')
+      : errorData.message || 'Error al registrar la tanda de amasado';
+    throw new Error(message);
+  }
+
+  return await res.json();
+}
+
+export async function simularHorneadoBatchApi(
+  items: BatchProduccionItem[],
+): Promise<SimularHorneadoBatchResultado> {
+  const res = await authFetch(`${API_URL}/produccion/simular-horneado-batch`, {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Error al simular la tanda de horneado');
+  }
+
+  return await res.json();
+}
+
+export async function hornearLotesBatchApi(
+  items: BatchProduccionItem[],
+  notas?: string,
+): Promise<LoteProduccion[]> {
+  const res = await authFetch(`${API_URL}/produccion/hornear-batch`, {
+    method: 'POST',
+    body: JSON.stringify({ items, notas }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    const message = Array.isArray(errorData.message)
+      ? errorData.message.join(', ')
+      : errorData.message || 'Error al hornear y empacar la tanda';
+    throw new Error(message);
+  }
+
+  return await res.json();
+}
+
 export async function fetchHistorialLotesApi(): Promise<LoteProduccion[]> {
   try {
-    const res = await fetch(`${API_URL}/produccion/lotes`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.status === 401) handleUnauthorized(res);
+    const res = await authFetch(`${API_URL}/produccion/lotes`);
 
     if (res.ok) {
       const data = await res.json();

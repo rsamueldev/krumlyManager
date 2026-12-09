@@ -1,4 +1,4 @@
-﻿import { UsuarioEntity } from '../../domain/entities/usuario.entity';
+import { UsuarioEntity } from '../../domain/entities/usuario.entity';
 import { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import { TokenServicePort } from '../../domain/ports/token-service.port';
 import { UserRepositoryPort } from '../../domain/ports/user-repository.port';
@@ -10,6 +10,7 @@ export interface LoginDto {
 
 export interface LoginResult {
   accessToken: string;
+  refreshToken: string;
   usuario: {
     id: string;
     username: string;
@@ -45,14 +46,20 @@ export class LoginUsuarioUseCase {
       throw new Error('Credenciales inválidas');
     }
 
-    const accessToken = await this.tokenService.generateToken({
+    const payload = {
       sub: usuario.id,
       email: usuario.email,
       rol: usuario.rol,
-    });
+    };
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.tokenService.generateToken(payload),
+      this.tokenService.generateRefreshToken(payload),
+    ]);
 
     return {
       accessToken,
+      refreshToken,
       usuario: {
         id: usuario.id,
         username: usuario.username,

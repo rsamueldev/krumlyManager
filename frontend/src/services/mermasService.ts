@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface Merma {
   id: string;
@@ -28,11 +28,7 @@ export interface RegistrarMermaDto {
 
 export async function fetchMermasApi(): Promise<Merma[]> {
   try {
-    const res = await fetch(`${API_URL}/mermas`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.status === 401) handleUnauthorized(res);
+    const res = await authFetch(`${API_URL}/mermas`);
 
     if (res.ok) {
       const data = await res.json();
@@ -45,13 +41,10 @@ export async function fetchMermasApi(): Promise<Merma[]> {
 }
 
 export async function registrarMermaApi(dto: RegistrarMermaDto): Promise<Merma> {
-  const res = await fetch(`${API_URL}/mermas`, {
+  const res = await authFetch(`${API_URL}/mermas`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(dto),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));

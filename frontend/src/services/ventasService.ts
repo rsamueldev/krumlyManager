@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface VentaDetallePayload {
   productoId: string;
@@ -49,9 +49,8 @@ export class NetworkError extends Error {
 export async function createVentaApi(payload: VentaPayload): Promise<VentaResponse> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/ventas`, {
+    res = await authFetch(`${API_URL}/ventas`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(payload),
     });
   } catch (err: any) {
@@ -59,7 +58,6 @@ export async function createVentaApi(payload: VentaPayload): Promise<VentaRespon
   }
 
   if (!res.ok) {
-    handleUnauthorized(res);
     const errData = await res.json().catch(() => ({}));
     if (res.status === 401) {
       throw new Error('Sesión no autorizada o token expirado. Por favor inicia sesión nuevamente.');
@@ -72,14 +70,10 @@ export async function createVentaApi(payload: VentaPayload): Promise<VentaRespon
 
 export async function fetchVentasApi(): Promise<VentaResponse[]> {
   try {
-    const res = await fetch(`${API_URL}/ventas`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/ventas`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) return data;
-    } else {
-      handleUnauthorized(res);
     }
   } catch (err) {
     console.error('Error al consultar ventas de la API:', err);
@@ -90,9 +84,8 @@ export async function fetchVentasApi(): Promise<VentaResponse[]> {
 export async function syncVentasOfflineApi(ventasOfflinePayloads: VentaPayload[]): Promise<VentaResponse[]> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/ventas/batch-sync`, {
+    res = await authFetch(`${API_URL}/ventas/batch-sync`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify({ ventas: ventasOfflinePayloads }),
     });
   } catch (err: any) {
@@ -100,7 +93,6 @@ export async function syncVentasOfflineApi(ventasOfflinePayloads: VentaPayload[]
   }
 
   if (!res.ok) {
-    handleUnauthorized(res);
     const errData = await res.json().catch(() => ({}));
     if (res.status === 401) {
       throw new Error('Sesión expirada al sincronizar. Por favor inicia sesión de nuevo.');
@@ -114,16 +106,14 @@ export async function syncVentasOfflineApi(ventasOfflinePayloads: VentaPayload[]
 export async function deleteVentaApi(id: string): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/ventas/${id}`, {
+    res = await authFetch(`${API_URL}/ventas/${id}`, {
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
   } catch (err: any) {
     throw new NetworkError('No se pudo conectar con el servidor para eliminar la venta.');
   }
 
   if (!res.ok) {
-    handleUnauthorized(res);
     const errData = await res.json().catch(() => ({}));
     if (res.status === 401) {
       throw new Error('Sesión expirada. Por favor inicia sesión nuevamente.');

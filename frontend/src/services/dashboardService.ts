@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface TopProductoVendido {
   productoId: string;
@@ -61,11 +61,7 @@ export async function fetchDashboardMetricsApi(
     if (hasta) params.set('hasta', hasta);
 
     const queryString = params.toString() ? `?${params.toString()}` : '';
-    const res = await fetch(`${API_URL}/dashboard/metrics${queryString}`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.status === 401) handleUnauthorized(res);
+    const res = await authFetch(`${API_URL}/dashboard/metrics${queryString}`);
 
     if (res.ok) {
       return await res.json();

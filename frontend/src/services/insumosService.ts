@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface Insumo {
   id: string;
@@ -15,11 +15,8 @@ export interface Insumo {
 
 export async function fetchInsumosApi(): Promise<Insumo[]> {
   try {
-    const res = await fetch(`${API_URL}/insumos`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/insumos`);
     if (res.status === 401) {
-      handleUnauthorized(res);
       return [];
     }
     if (res.ok) {
@@ -33,13 +30,10 @@ export async function fetchInsumosApi(): Promise<Insumo[]> {
 }
 
 export async function createInsumoApi(insumo: Omit<Insumo, 'id' | 'costoUnitario' | 'createdAt' | 'updatedAt'>): Promise<Insumo> {
-  const res = await fetch(`${API_URL}/insumos`, {
+  const res = await authFetch(`${API_URL}/insumos`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(insumo),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
@@ -50,13 +44,10 @@ export async function createInsumoApi(insumo: Omit<Insumo, 'id' | 'costoUnitario
 }
 
 export async function updateInsumoApi(id: string, insumo: Partial<Insumo>): Promise<Insumo> {
-  const res = await fetch(`${API_URL}/insumos/${id}`, {
+  const res = await authFetch(`${API_URL}/insumos/${id}`, {
     method: 'PUT',
-    headers: getAuthHeaders(),
     body: JSON.stringify(insumo),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
@@ -67,12 +58,9 @@ export async function updateInsumoApi(id: string, insumo: Partial<Insumo>): Prom
 }
 
 export async function deleteInsumoApi(id: string): Promise<boolean> {
-  const res = await fetch(`${API_URL}/insumos/${id}`, {
+  const res = await authFetch(`${API_URL}/insumos/${id}`, {
     method: 'DELETE',
-    headers: getAuthHeaders(),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     throw new Error('Error al eliminar el insumo de la base de datos');

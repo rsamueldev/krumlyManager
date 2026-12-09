@@ -35,10 +35,10 @@ interface DatosPagoMovil {
 }
 
 interface ParametrosCocina {
-  margenObjetivoPorcentaje: number;
-  desperdicioEstandarPorcentaje: number;
-  diasCaducidadGalletas: number;
-  stockMinimoGlobal: number;
+  margenObjetivoPorcentaje: number | '';
+  desperdicioEstandarPorcentaje: number | '';
+  diasCaducidadGalletas: number | '';
+  stockMinimoGlobal: number | '';
 }
 
 export const ConfiguracionPage: React.FC = () => {
@@ -403,12 +403,18 @@ export const ConfiguracionPage: React.FC = () => {
                       min="1"
                       max="100"
                       value={parametrosCocina.margenObjetivoPorcentaje}
+                      onFocus={(e) => e.target.select()}
                       onChange={(e) =>
                         setParametrosCocina({
                           ...parametrosCocina,
-                          margenObjetivoPorcentaje: Number(e.target.value) || 40,
+                          margenObjetivoPorcentaje: e.target.value === '' ? '' : Number(e.target.value),
                         })
                       }
+                      onBlur={() => {
+                        if (parametrosCocina.margenObjetivoPorcentaje === '' || Number(parametrosCocina.margenObjetivoPorcentaje) < 1) {
+                          setParametrosCocina({ ...parametrosCocina, margenObjetivoPorcentaje: 40 });
+                        }
+                      }}
                       className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-krumly-border rounded-xl text-xs font-bold text-krumly-chocolate focus:bg-white focus:outline-none focus:ring-2 focus:ring-krumly-red/20 focus:border-krumly-red"
                       required
                     />
@@ -429,12 +435,18 @@ export const ConfiguracionPage: React.FC = () => {
                       min="0"
                       max="20"
                       value={parametrosCocina.desperdicioEstandarPorcentaje}
+                      onFocus={(e) => e.target.select()}
                       onChange={(e) =>
                         setParametrosCocina({
                           ...parametrosCocina,
-                          desperdicioEstandarPorcentaje: Number(e.target.value) || 0,
+                          desperdicioEstandarPorcentaje: e.target.value === '' ? '' : Number(e.target.value),
                         })
                       }
+                      onBlur={() => {
+                        if (parametrosCocina.desperdicioEstandarPorcentaje === '') {
+                          setParametrosCocina({ ...parametrosCocina, desperdicioEstandarPorcentaje: 0 });
+                        }
+                      }}
                       className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-krumly-border rounded-xl text-xs font-bold text-krumly-chocolate focus:bg-white focus:outline-none focus:ring-2 focus:ring-krumly-red/20 focus:border-krumly-red"
                       required
                     />
@@ -453,12 +465,18 @@ export const ConfiguracionPage: React.FC = () => {
                     min="1"
                     max="90"
                     value={parametrosCocina.diasCaducidadGalletas}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) =>
                       setParametrosCocina({
                         ...parametrosCocina,
-                        diasCaducidadGalletas: Number(e.target.value) || 7,
+                        diasCaducidadGalletas: e.target.value === '' ? '' : Number(e.target.value),
                       })
                     }
+                    onBlur={() => {
+                      if (parametrosCocina.diasCaducidadGalletas === '' || Number(parametrosCocina.diasCaducidadGalletas) < 1) {
+                        setParametrosCocina({ ...parametrosCocina, diasCaducidadGalletas: 7 });
+                      }
+                    }}
                     className="w-full px-3 py-2 bg-gray-50 border border-krumly-border rounded-xl text-xs font-semibold text-krumly-chocolate focus:bg-white focus:outline-none focus:ring-2 focus:ring-krumly-red/20 focus:border-krumly-red"
                     required
                   />
@@ -472,12 +490,18 @@ export const ConfiguracionPage: React.FC = () => {
                     type="number"
                     min="1"
                     value={parametrosCocina.stockMinimoGlobal}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) =>
                       setParametrosCocina({
                         ...parametrosCocina,
-                        stockMinimoGlobal: Number(e.target.value) || 10,
+                        stockMinimoGlobal: e.target.value === '' ? '' : Number(e.target.value),
                       })
                     }
+                    onBlur={() => {
+                      if (parametrosCocina.stockMinimoGlobal === '' || Number(parametrosCocina.stockMinimoGlobal) < 1) {
+                        setParametrosCocina({ ...parametrosCocina, stockMinimoGlobal: 10 });
+                      }
+                    }}
                     className="w-full px-3 py-2 bg-gray-50 border border-krumly-border rounded-xl text-xs font-semibold text-krumly-chocolate focus:bg-white focus:outline-none focus:ring-2 focus:ring-krumly-red/20 focus:border-krumly-red"
                     required
                   />

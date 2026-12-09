@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface Cliente {
   id: string;
@@ -35,9 +35,7 @@ export async function fetchClientesApi(params?: { busqueda?: string; activo?: bo
     if (typeof params?.activo === 'boolean') queryParams.append('activo', String(params.activo));
 
     const url = `${API_URL}/clientes${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
-    const res = await fetch(url, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(url);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) return data;
@@ -50,9 +48,7 @@ export async function fetchClientesApi(params?: { busqueda?: string; activo?: bo
 
 export async function fetchClienteByCedulaRifApi(cedulaRif: string): Promise<Cliente | null> {
   try {
-    const res = await fetch(`${API_URL}/clientes/cedula/${encodeURIComponent(cedulaRif)}`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/clientes/cedula/${encodeURIComponent(cedulaRif)}`);
     if (res.ok) {
       return await res.json();
     }
@@ -63,9 +59,8 @@ export async function fetchClienteByCedulaRifApi(cedulaRif: string): Promise<Cli
 }
 
 export async function createClienteApi(payload: CrearClientePayload): Promise<Cliente> {
-  const res = await fetch(`${API_URL}/clientes`, {
+  const res = await authFetch(`${API_URL}/clientes`, {
     method: 'POST',
-    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
 
@@ -78,9 +73,8 @@ export async function createClienteApi(payload: CrearClientePayload): Promise<Cl
 }
 
 export async function updateClienteApi(id: string, payload: ActualizarClientePayload): Promise<Cliente> {
-  const res = await fetch(`${API_URL}/clientes/${id}`, {
+  const res = await authFetch(`${API_URL}/clientes/${id}`, {
     method: 'PUT',
-    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
 
@@ -93,9 +87,8 @@ export async function updateClienteApi(id: string, payload: ActualizarClientePay
 }
 
 export async function toggleActivoClienteApi(id: string, activo?: boolean): Promise<Cliente> {
-  const res = await fetch(`${API_URL}/clientes/${id}/toggle`, {
+  const res = await authFetch(`${API_URL}/clientes/${id}/toggle`, {
     method: 'PATCH',
-    headers: getAuthHeaders(),
     body: JSON.stringify({ activo }),
   });
 

@@ -43,7 +43,7 @@ export const MermasPage: React.FC = () => {
   // Modal State
   const [modalAbierto, setModalAbierto] = useState<boolean>(false);
   const [productoIdSeleccionado, setProductoIdSeleccionado] = useState<string>('');
-  const [cantidad, setCantidad] = useState<number>(1);
+  const [cantidad, setCantidad] = useState<number | ''>(1);
   const [motivo, setMotivo] = useState<string>(MOTIVOS_PRESET[0]);
   const [motivoPersonalizado, setMotivoPersonalizado] = useState<string>('');
 
@@ -88,9 +88,10 @@ export const MermasPage: React.FC = () => {
   }, [productos, productoIdSeleccionado]);
 
   const costoPerdidaEstimado = useMemo(() => {
-    if (!productoSeleccionadoObj || cantidad <= 0) return 0;
+    const cantidadNum = Number(cantidad) || 0;
+    if (!productoSeleccionadoObj || cantidadNum <= 0) return 0;
     const costoUnit = Number(productoSeleccionadoObj.costoDirectoTotal) || 0;
-    return cantidad * costoUnit;
+    return cantidadNum * costoUnit;
   }, [productoSeleccionadoObj, cantidad]);
 
   const handleSubmitMerma = async (e: React.FormEvent) => {
@@ -100,13 +101,14 @@ export const MermasPage: React.FC = () => {
       return;
     }
 
-    if (cantidad <= 0) {
+    const cantidadNum = Number(cantidad) || 0;
+    if (cantidadNum <= 0) {
       setErrorModal('La cantidad a descartar debe ser mayor a 0.');
       return;
     }
 
-    if (productoSeleccionadoObj && cantidad > productoSeleccionadoObj.stockActual) {
-      setErrorModal(`No puedes descartar ${cantidad} unidades. Stock disponible: ${productoSeleccionadoObj.stockActual} unidades.`);
+    if (productoSeleccionadoObj && cantidadNum > productoSeleccionadoObj.stockActual) {
+      setErrorModal(`No puedes descartar ${cantidadNum} unidades. Stock disponible: ${productoSeleccionadoObj.stockActual} unidades.`);
       return;
     }
 
@@ -412,7 +414,11 @@ export const MermasPage: React.FC = () => {
                   min="1"
                   step="1"
                   value={cantidad}
-                  onChange={(e) => setCantidad(Math.max(1, Number(e.target.value)))}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setCantidad(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                  onBlur={() => {
+                    if (cantidad === '' || Number(cantidad) < 1) setCantidad(1);
+                  }}
                   className="w-full px-3.5 py-2.5 bg-krumly-cream/30 border border-krumly-border rounded-xl text-xs font-bold text-krumly-chocolate focus:ring-2 focus:ring-krumly-red outline-none"
                   required
                 />

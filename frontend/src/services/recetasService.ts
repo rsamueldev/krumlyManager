@@ -1,4 +1,4 @@
-import { API_URL, getAuthHeaders, handleUnauthorized } from './api';
+import { API_URL, authFetch } from './api';
 
 export interface InsumoItem {
   id: string;
@@ -28,11 +28,8 @@ export interface Receta {
 
 export async function fetchInsumosApi(): Promise<InsumoItem[]> {
   try {
-    const res = await fetch(`${API_URL}/insumos`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/insumos`);
     if (res.status === 401) {
-      handleUnauthorized(res);
       return [];
     }
     if (res.ok) {
@@ -47,11 +44,8 @@ export async function fetchInsumosApi(): Promise<InsumoItem[]> {
 
 export async function fetchRecetasApi(): Promise<Receta[]> {
   try {
-    const res = await fetch(`${API_URL}/recetas`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await authFetch(`${API_URL}/recetas`);
     if (res.status === 401) {
-      handleUnauthorized(res);
       return [];
     }
     if (res.ok) {
@@ -69,9 +63,8 @@ export async function saveRecetaApi(receta: Partial<Receta>): Promise<Receta> {
   const url = isEdit ? `${API_URL}/recetas/${receta.id}` : `${API_URL}/recetas`;
   const method = isEdit ? 'PUT' : 'POST';
 
-  const res = await fetch(url, {
+  const res = await authFetch(url, {
     method,
-    headers: getAuthHeaders(),
     body: JSON.stringify({
       nombre: receta.nombre,
       pesoTotalMezclaGramos: receta.pesoTotalMezclaGramos,
@@ -81,8 +74,6 @@ export async function saveRecetaApi(receta: Partial<Receta>): Promise<Receta> {
       })),
     }),
   });
-
-  if (res.status === 401) handleUnauthorized(res);
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));

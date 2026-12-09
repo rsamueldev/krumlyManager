@@ -12,6 +12,12 @@ import { SimularProduccionUseCase } from '../../application/use-cases/produccion
 import { ObtenerHistorialLotesUseCase } from '../../application/use-cases/produccion/obtener-historial-lotes.use-case';
 import { HornearLoteUseCase } from '../../application/use-cases/produccion/hornear-lote.use-case';
 import { SimularHorneadoUseCase } from '../../application/use-cases/produccion/simular-horneado.use-case';
+import {
+  HornearLotesBatchUseCase,
+  RegistrarLotesBatchUseCase,
+  SimularHorneadoBatchUseCase,
+  SimularProduccionBatchUseCase,
+} from '../../application/use-cases/produccion/batch-produccion.use-cases';
 import { RolUsuario } from '../../domain/entities/usuario.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -30,6 +36,11 @@ class HornearLoteDto {
   galletasSeleccionadas?: Array<{ productoId: string; cantidad: number }>;
 }
 
+class BatchProduccionDto {
+  items!: Array<{ productoId: string; cantidad: number }>;
+  notas?: string;
+}
+
 @Controller('produccion')
 @UseGuards(JwtAuthGuard)
 export class ProduccionController {
@@ -39,6 +50,10 @@ export class ProduccionController {
     private readonly obtenerHistorialLotesUseCase: ObtenerHistorialLotesUseCase,
     private readonly hornearLoteUseCase: HornearLoteUseCase,
     private readonly simularHorneadoUseCase: SimularHorneadoUseCase,
+    private readonly simularProduccionBatchUseCase: SimularProduccionBatchUseCase,
+    private readonly registrarLotesBatchUseCase: RegistrarLotesBatchUseCase,
+    private readonly simularHorneadoBatchUseCase: SimularHorneadoBatchUseCase,
+    private readonly hornearLotesBatchUseCase: HornearLotesBatchUseCase,
   ) {}
 
   @Get('simular')
@@ -89,6 +104,40 @@ export class ProduccionController {
       usuarioId,
       notas: dto.notas,
       galletasSeleccionadas: dto.galletasSeleccionadas,
+    });
+  }
+
+  @Post('simular-batch')
+  async simularBatch(@Body() dto: BatchProduccionDto) {
+    return this.simularProduccionBatchUseCase.execute(dto.items || []);
+  }
+
+  @Post('lotes-batch')
+  @UseGuards(RolesGuard)
+  @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
+  async registrarLotesBatch(@Req() req: any, @Body() dto: BatchProduccionDto) {
+    const usuarioId = req.user?.userId || req.user?.id || req.user?.sub;
+    return this.registrarLotesBatchUseCase.execute({
+      items: dto.items || [],
+      usuarioId,
+      notas: dto.notas,
+    });
+  }
+
+  @Post('simular-horneado-batch')
+  async simularHorneadoBatch(@Body() dto: BatchProduccionDto) {
+    return this.simularHorneadoBatchUseCase.execute(dto.items || []);
+  }
+
+  @Post('hornear-batch')
+  @UseGuards(RolesGuard)
+  @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
+  async hornearLotesBatch(@Req() req: any, @Body() dto: BatchProduccionDto) {
+    const usuarioId = req.user?.userId || req.user?.id || req.user?.sub;
+    return this.hornearLotesBatchUseCase.execute({
+      items: dto.items || [],
+      usuarioId,
+      notas: dto.notas,
     });
   }
 }

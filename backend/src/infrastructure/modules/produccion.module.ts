@@ -7,6 +7,12 @@ import { SimularProduccionUseCase } from '../../application/use-cases/produccion
 import { ObtenerHistorialLotesUseCase } from '../../application/use-cases/produccion/obtener-historial-lotes.use-case';
 import { HornearLoteUseCase } from '../../application/use-cases/produccion/hornear-lote.use-case';
 import { SimularHorneadoUseCase } from '../../application/use-cases/produccion/simular-horneado.use-case';
+import {
+  HornearLotesBatchUseCase,
+  RegistrarLotesBatchUseCase,
+  SimularHorneadoBatchUseCase,
+  SimularProduccionBatchUseCase,
+} from '../../application/use-cases/produccion/batch-produccion.use-cases';
 import { ProduccionController } from '../controllers/produccion.controller';
 
 @Module({
@@ -22,6 +28,10 @@ import { ProduccionController } from '../controllers/produccion.controller';
     ObtenerHistorialLotesUseCase,
     HornearLoteUseCase,
     SimularHorneadoUseCase,
+    SimularProduccionBatchUseCase,
+    RegistrarLotesBatchUseCase,
+    SimularHorneadoBatchUseCase,
+    HornearLotesBatchUseCase,
   ],
   exports: [
     RegistrarLoteUseCase,
@@ -29,6 +39,10 @@ import { ProduccionController } from '../controllers/produccion.controller';
     ObtenerHistorialLotesUseCase,
     HornearLoteUseCase,
     SimularHorneadoUseCase,
+    SimularProduccionBatchUseCase,
+    RegistrarLotesBatchUseCase,
+    SimularHorneadoBatchUseCase,
+    HornearLotesBatchUseCase,
   ],
 })
 export class ProduccionModule {}

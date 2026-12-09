@@ -4,12 +4,12 @@ import { useTasaCambio } from '../../context/TasaCambioContext';
 import {
   fetchHistorialLotesApi,
   LoteProduccion,
-  registrarLoteApi,
-  simularProduccionApi,
-  SimulacionProduccionResultado,
-  simularHorneadoApi,
-  SimularHorneadoResultado,
-  hornearLoteApi,
+  simularProduccionBatchApi,
+  SimularProduccionBatchResultado,
+  registrarLotesBatchApi,
+  simularHorneadoBatchApi,
+  SimularHorneadoBatchResultado,
+  hornearLotesBatchApi,
 } from '../../services/produccionService';
 import {
   AlertTriangle,
@@ -26,11 +26,17 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   User,
   X,
   Snowflake,
   ShoppingBag,
 } from 'lucide-react';
+
+interface TandaItem {
+  productoId: string;
+  cantidad: number | '';
+}
 
 export const ProduccionPage: React.FC = () => {
   const { productos, recetas, obtenerProductos, obtenerRecetas, refrescarInsumos, refrescarProductos } = useData();
@@ -42,10 +48,11 @@ export const ProduccionPage: React.FC = () => {
 
   // ── Modal 1: Amasado & Congelación (Materia Prima -> Freezer) ─────────────
   const [modalAmasadoAbierto, setModalAmasadoAbierto] = useState<boolean>(false);
-  const [productoAmasadoId, setProductoAmasadoId] = useState<string>('');
-  const [cantidadAmasar, setCantidadAmasar] = useState<number>(20);
+  const [itemsAmasado, setItemsAmasado] = useState<TandaItem[]>([]);
+  const [productoAmasadoDraftId, setProductoAmasadoDraftId] = useState<string>('');
+  const [cantidadAmasarDraft, setCantidadAmasarDraft] = useState<number | ''>(20);
   const [notasAmasado, setNotasAmasado] = useState<string>('');
-  const [simulacionAmasado, setSimulacionAmasado] = useState<SimulacionProduccionResultado | null>(null);
+  const [simulacionAmasado, setSimulacionAmasado] = useState<SimularProduccionBatchResultado | null>(null);
   const [cargandoSimAmasado, setCargandoSimAmasado] = useState<boolean>(false);
   const [errorSimAmasado, setErrorSimAmasado] = useState<string | null>(null);
   const [procesandoAmasado, setProcesandoAmasado] = useState<boolean>(false);
@@ -54,10 +61,11 @@ export const ProduccionPage: React.FC = () => {
 
   // ── Modal 2: Hornear & Empacar (Freezer -> Stock Venta / POS) ───────────────
   const [modalHorneadoAbierto, setModalHorneadoAbierto] = useState<boolean>(false);
-  const [productoHorneadoId, setProductoHorneadoId] = useState<string>('');
-  const [cantidadHornear, setCantidadHornear] = useState<number>(6);
+  const [itemsHorneado, setItemsHorneado] = useState<TandaItem[]>([]);
+  const [productoHorneadoDraftId, setProductoHorneadoDraftId] = useState<string>('');
+  const [cantidadHornearDraft, setCantidadHornearDraft] = useState<number | ''>(6);
   const [notasHorneado, setNotasHorneado] = useState<string>('');
-  const [simulacionHorneado, setSimulacionHorneado] = useState<SimularHorneadoResultado | null>(null);
+  const [simulacionHorneado, setSimulacionHorneado] = useState<SimularHorneadoBatchResultado | null>(null);
   const [cargandoSimHorneado, setCargandoSimHorneado] = useState<boolean>(false);
   const [errorSimHorneado, setErrorSimHorneado] = useState<string | null>(null);
   const [procesandoHorneado, setProcesandoHorneado] = useState<boolean>(false);
@@ -83,9 +91,13 @@ export const ProduccionPage: React.FC = () => {
     }
   };
 
-  // Simulación en tiempo real: Amasado
+  // Simulación consolidada en tiempo real: Amasado
   useEffect(() => {
-    if (!productoAmasadoId || cantidadAmasar <= 0) {
+    const validItems = itemsAmasado
+      .filter((i) => i.productoId && Number(i.cantidad) > 0)
+      .map((i) => ({ productoId: i.productoId, cantidad: Math.floor(Number(i.cantidad)) }));
+
+    if (validItems.length === 0) {
       setSimulacionAmasado(null);
       return;
     }
@@ -94,7 +106,7 @@ export const ProduccionPage: React.FC = () => {
       setCargandoSimAmasado(true);
       setErrorSimAmasado(null);
       try {
-        const sim = await simularProduccionApi(productoAmasadoId, cantidadAmasar);
+        const sim = await simularProduccionBatchApi(validItems);
         setSimulacionAmasado(sim);
       } catch (err: any) {
         setErrorSimAmasado(err.message || 'No se pudo realizar la simulación.');
@@ -105,11 +117,15 @@ export const ProduccionPage: React.FC = () => {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [productoAmasadoId, cantidadAmasar]);
+  }, [itemsAmasado]);
 
-  // Simulación en tiempo real: Horneado & Empaque
+  // Simulación consolidada en tiempo real: Horneado & Empaque
   useEffect(() => {
-    if (!productoHorneadoId || cantidadHornear <= 0) {
+    const validItems = itemsHorneado
+      .filter((i) => i.productoId && Number(i.cantidad) > 0)
+      .map((i) => ({ productoId: i.productoId, cantidad: Math.floor(Number(i.cantidad)) }));
+
+    if (validItems.length === 0) {
       setSimulacionHorneado(null);
       return;
     }
@@ -118,7 +134,7 @@ export const ProduccionPage: React.FC = () => {
       setCargandoSimHorneado(true);
       setErrorSimHorneado(null);
       try {
-        const sim = await simularHorneadoApi(productoHorneadoId, cantidadHornear);
+        const sim = await simularHorneadoBatchApi(validItems);
         setSimulacionHorneado(sim);
       } catch (err: any) {
         setErrorSimHorneado(err.message || 'No se pudo realizar la simulación.');
@@ -129,21 +145,37 @@ export const ProduccionPage: React.FC = () => {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [productoHorneadoId, cantidadHornear]);
+  }, [itemsHorneado]);
+
+  const agregarItemATanda = (
+    lista: TandaItem[],
+    setLista: React.Dispatch<React.SetStateAction<TandaItem[]>>,
+    productoId: string,
+    cantidad: number | '',
+  ) => {
+    const qty = Math.floor(Number(cantidad) || 0);
+    if (!productoId || qty <= 0) return;
+    setLista((prev) => {
+      const idx = prev.findIndex((i) => i.productoId === productoId);
+      if (idx >= 0) {
+        return prev.map((item, i) =>
+          i === idx ? { ...item, cantidad: (Number(item.cantidad) || 0) + qty } : item,
+        );
+      }
+      return [...prev, { productoId, cantidad: qty }];
+    });
+  };
 
   // Abrir Modal Amasado
   const abrirModalAmasado = () => {
     setMensajeExitoAmasado(null);
     setMensajeErrorAmasado(null);
-    // Solo productos individuales que tengan receta
-    const prodConReceta = productos.find((p) => p.activo && !p.esCombo && p.recetaId);
-    if (prodConReceta) {
-      setProductoAmasadoId(prodConReceta.id);
-    } else {
-      const prodActivo = productos.find((p) => p.activo && !p.esCombo);
-      setProductoAmasadoId(prodActivo ? prodActivo.id : '');
-    }
-    setCantidadAmasar(20);
+    setErrorSimAmasado(null);
+    const individuales = productos.filter((p) => p.activo && !p.esCombo);
+    const prodInicial = individuales.find((p) => p.recetaId) || individuales[0];
+    setProductoAmasadoDraftId(prodInicial ? prodInicial.id : '');
+    setCantidadAmasarDraft(20);
+    setItemsAmasado(prodInicial ? [{ productoId: prodInicial.id, cantidad: 20 }] : []);
     setNotasAmasado('');
     setModalAmasadoAbierto(true);
   };
@@ -152,28 +184,32 @@ export const ProduccionPage: React.FC = () => {
   const abrirModalHorneado = () => {
     setMensajeExitoHorneado(null);
     setMensajeErrorHorneado(null);
-    // Pre-seleccionar un combo si hay, o un producto activo
-    const combo = productos.find((p) => p.activo && p.esCombo);
-    if (combo) {
-      setProductoHorneadoId(combo.id);
-    } else if (productos.length > 0) {
-      setProductoHorneadoId(productos[0].id);
-    }
-    setCantidadHornear(6);
+    setErrorSimHorneado(null);
+    const prodInicial =
+      productos.find((p) => p.activo && !p.esCombo) ||
+      productos.find((p) => p.activo) ||
+      productos[0];
+    setProductoHorneadoDraftId(prodInicial ? prodInicial.id : '');
+    setCantidadHornearDraft(6);
+    setItemsHorneado(prodInicial ? [{ productoId: prodInicial.id, cantidad: 6 }] : []);
     setNotasHorneado('');
     setModalHorneadoAbierto(true);
   };
 
-  // Submit Amasado
+  // Submit Amasado (Tanda completa)
   const handleSubmitAmasado = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productoAmasadoId || cantidadAmasar <= 0) {
-      setMensajeErrorAmasado('Selecciona un producto e ingresa una cantidad válida.');
+    const validItems = itemsAmasado
+      .filter((i) => i.productoId && Number(i.cantidad) > 0)
+      .map((i) => ({ productoId: i.productoId, cantidad: Math.floor(Number(i.cantidad)) }));
+
+    if (validItems.length === 0) {
+      setMensajeErrorAmasado('Agrega al menos un producto con cantidad mayor a cero.');
       return;
     }
 
     if (simulacionAmasado && !simulacionAmasado.puedoProducir) {
-      setMensajeErrorAmasado('Stock insuficiente de materia prima en cocina.');
+      setMensajeErrorAmasado('Stock insuficiente de materia prima en cocina para esta tanda.');
       return;
     }
 
@@ -181,13 +217,12 @@ export const ProduccionPage: React.FC = () => {
     setMensajeErrorAmasado(null);
 
     try {
-      await registrarLoteApi({
-        productoId: productoAmasadoId,
-        cantidadProducida: Number(cantidadAmasar),
-        notas: notasAmasado.trim() || undefined,
-      });
+      await registrarLotesBatchApi(validItems, notasAmasado.trim() || undefined);
 
-      setMensajeExitoAmasado(`¡Lote amasado y llevado al congelador! (+${cantidadAmasar} masas crudas).`);
+      const totalUnidades = validItems.reduce((sum, i) => sum + i.cantidad, 0);
+      setMensajeExitoAmasado(
+        `¡Tanda amasada y llevada al congelador! (+${totalUnidades} masas en ${validItems.length} producto(s)).`,
+      );
       await Promise.all([refrescarInsumos(), refrescarProductos(), cargarHistorial()]);
 
       setTimeout(() => {
@@ -195,22 +230,26 @@ export const ProduccionPage: React.FC = () => {
         setMensajeExitoAmasado(null);
       }, 1500);
     } catch (err: any) {
-      setMensajeErrorAmasado(err.message || 'Error al registrar lote de amasado.');
+      setMensajeErrorAmasado(err.message || 'Error al registrar la tanda de amasado.');
     } finally {
       setProcesandoAmasado(false);
     }
   };
 
-  // Submit Horneado & Empaque
+  // Submit Horneado & Empaque (Tanda completa)
   const handleSubmitHorneado = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productoHorneadoId || cantidadHornear <= 0) {
-      setMensajeErrorHorneado('Selecciona un producto/combo e ingresa una cantidad válida.');
+    const validItems = itemsHorneado
+      .filter((i) => i.productoId && Number(i.cantidad) > 0)
+      .map((i) => ({ productoId: i.productoId, cantidad: Math.floor(Number(i.cantidad)) }));
+
+    if (validItems.length === 0) {
+      setMensajeErrorHorneado('Agrega al menos un producto con cantidad mayor a cero.');
       return;
     }
 
     if (simulacionHorneado && !simulacionHorneado.puedoHornear) {
-      setMensajeErrorHorneado('Stock insuficiente en congelador o empaque.');
+      setMensajeErrorHorneado('Stock insuficiente en congelador o empaque para esta tanda.');
       return;
     }
 
@@ -218,13 +257,12 @@ export const ProduccionPage: React.FC = () => {
     setMensajeErrorHorneado(null);
 
     try {
-      await hornearLoteApi({
-        productoId: productoHorneadoId,
-        cantidad: Number(cantidadHornear),
-        notas: notasHorneado.trim() || undefined,
-      });
+      await hornearLotesBatchApi(validItems, notasHorneado.trim() || undefined);
 
-      setMensajeExitoHorneado(`¡Cajas/galletas horneadas y empacadas! (+${cantidadHornear} listas en stock para la venta).`);
+      const totalUnidades = validItems.reduce((sum, i) => sum + i.cantidad, 0);
+      setMensajeExitoHorneado(
+        `¡Tanda horneada y empacada! (+${totalUnidades} unidades listas en stock para la venta).`,
+      );
       await Promise.all([refrescarInsumos(), refrescarProductos(), cargarHistorial()]);
 
       setTimeout(() => {
@@ -232,7 +270,7 @@ export const ProduccionPage: React.FC = () => {
         setMensajeExitoHorneado(null);
       }, 1500);
     } catch (err: any) {
-      setMensajeErrorHorneado(err.message || 'Error al registrar horneado.');
+      setMensajeErrorHorneado(err.message || 'Error al registrar la tanda de horneado.');
     } finally {
       setProcesandoHorneado(false);
     }
@@ -500,54 +538,161 @@ export const ProduccionPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Galleta a Amasar <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={productoAmasadoId}
-                      onChange={(e) => setProductoAmasadoId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-semibold text-krumly-chocolate outline-none focus:ring-2 focus:ring-cyan-500"
-                      required
-                    >
-                      <option value="">-- Seleccionar Galleta --</option>
-                      {productos
-                        .filter((p) => p.activo && !p.esCombo)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.nombre} (En Freezer: {p.stockCongelador || 0})
-                          </option>
-                        ))}
-                    </select>
+                {/* Agregar Producto a la Tanda de Amasado */}
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div className="sm:col-span-6">
+                      <label className="block text-xs font-bold text-gray-700 mb-1">
+                        Galleta a Amasar
+                      </label>
+                      <select
+                        value={productoAmasadoDraftId}
+                        onChange={(e) => setProductoAmasadoDraftId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-semibold text-krumly-chocolate outline-none focus:ring-2 focus:ring-cyan-500"
+                      >
+                        <option value="">-- Seleccionar Galleta --</option>
+                        {productos
+                          .filter((p) => p.activo && !p.esCombo)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.nombre} (En Freezer: {p.stockCongelador || 0})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-gray-700 mb-1">
+                        Cantidad
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={cantidadAmasarDraft}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) =>
+                          setCantidadAmasarDraft(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))
+                        }
+                        onBlur={() => {
+                          if (cantidadAmasarDraft === '' || Number(cantidadAmasarDraft) < 1) {
+                            setCantidadAmasarDraft(1);
+                          }
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-krumly-chocolate outline-none focus:ring-2 focus:ring-cyan-500"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          agregarItemATanda(
+                            itemsAmasado,
+                            setItemsAmasado,
+                            productoAmasadoDraftId,
+                            cantidadAmasarDraft,
+                          )
+                        }
+                        disabled={!productoAmasadoDraftId || (Number(cantidadAmasarDraft) || 0) <= 0}
+                        className="w-full px-3.5 py-2.5 bg-cyan-700 hover:bg-cyan-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Agregar</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Lista de Galletas en esta Tanda */}
+                  <div className="bg-gray-50/80 border border-gray-200 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                        Tanda de Amasado ({itemsAmasado.length} sabor{itemsAmasado.length === 1 ? '' : 'es'})
+                      </span>
+                      <span className="text-[11px] font-extrabold text-cyan-800">
+                        Total: {itemsAmasado.reduce((s, i) => s + (Number(i.cantidad) || 0), 0)} masas
+                      </span>
+                    </div>
+
+                    {itemsAmasado.length === 0 ? (
+                      <p className="text-xs text-gray-400 text-center py-2">
+                        Agrega una o más galletas para formar la tanda.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {itemsAmasado.map((item, idx) => {
+                          const prod = productos.find((p) => p.id === item.productoId);
+                          return (
+                            <div
+                              key={item.productoId}
+                              className="bg-white border border-gray-200 rounded-xl px-3 py-2 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-krumly-chocolate truncate">
+                                  {prod?.nombre || 'Producto'}
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                  En freezer: {prod?.stockCongelador || 0} uds
+                                </p>
+                              </div>
+
+                              <div className="flex items-center space-x-2 shrink-0">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  value={item.cantidad}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                                    setItemsAmasado((prev) =>
+                                      prev.map((row, i) => (i === idx ? { ...row, cantidad: val } : row)),
+                                    );
+                                  }}
+                                  onBlur={() => {
+                                    if (item.cantidad === '' || Number(item.cantidad) < 1) {
+                                      setItemsAmasado((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, cantidad: 1 } : row)),
+                                      );
+                                    }
+                                  }}
+                                  className="w-20 px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-bold text-center text-krumly-chocolate outline-none focus:ring-2 focus:ring-cyan-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setItemsAmasado((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Quitar de la tanda"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Cantidad de Masas a Formar <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={cantidadAmasar}
-                      onChange={(e) => setCantidadAmasar(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-krumly-chocolate outline-none focus:ring-2 focus:ring-cyan-500"
-                      required
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-gray-700 mb-1">Notas del Lote</label>
                     <input
                       type="text"
-                      placeholder="Ej. Tanda de 30 unidades congeladas en bandeja #1"
+                      placeholder="Ej. Tanda de sábado congelada en bandeja #1"
                       value={notasAmasado}
                       onChange={(e) => setNotasAmasado(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-cyan-500"
                     />
                   </div>
                 </div>
+
+                {errorSimAmasado && (
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
+                    {errorSimAmasado}
+                  </div>
+                )}
 
                 {/* Tarjeta de Verificación de Insumos (Responsive & Elegante) */}
                 <div className="bg-cyan-50/40 border border-cyan-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -616,10 +761,14 @@ export const ProduccionPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={procesandoAmasado || !simulacionAmasado?.puedoProducir}
+                  disabled={
+                    procesandoAmasado ||
+                    itemsAmasado.every((i) => (Number(i.cantidad) || 0) <= 0) ||
+                    !simulacionAmasado?.puedoProducir
+                  }
                   className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs flex items-center space-x-2 transition-all cursor-pointer"
                 >
-                  {procesandoAmasado ? <span>Amasando...</span> : <span>Confirmar Amasado (Al Freezer)</span>}
+                  {procesandoAmasado ? <span>Amasando...</span> : <span>Confirmar Tanda (Al Freezer)</span>}
                 </button>
               </div>
             </form>
@@ -676,57 +825,158 @@ export const ProduccionPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Galleta a Hornear para Venta <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={productoHorneadoId}
-                      onChange={(e) => setProductoHorneadoId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-semibold text-krumly-chocolate outline-none focus:ring-2 focus:ring-orange-500"
-                      required
-                    >
-                      <option value="">-- Seleccionar Galleta --</option>
-                      <optgroup label="🍪 Galletas Individuales (Horneado Diario)">
-                        {productos
-                          .filter((p) => p.activo && !p.esCombo)
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.nombre} (En Freezer: {p.stockCongelador || 0} | Listas: {p.stockActual})
-                            </option>
-                          ))}
-                      </optgroup>
-                      {productos.some((p) => p.activo && p.esCombo) && (
-                        <optgroup label="🎁 Cajas / Combos Pre-Empacados (Fijos)">
+                {/* Agregar Producto a la Tanda de Horneado */}
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div className="sm:col-span-6">
+                      <label className="block text-xs font-bold text-gray-700 mb-1">
+                        Galleta a Hornear para Venta
+                      </label>
+                      <select
+                        value={productoHorneadoDraftId}
+                        onChange={(e) => setProductoHorneadoDraftId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-semibold text-krumly-chocolate outline-none focus:ring-2 focus:ring-orange-500"
+                      >
+                        <option value="">-- Seleccionar Galleta --</option>
+                        <optgroup label="🍪 Galletas Individuales (Horneado Diario)">
                           {productos
-                            .filter((p) => p.activo && p.esCombo)
+                            .filter((p) => p.activo && !p.esCombo)
                             .map((p) => (
                               <option key={p.id} value={p.id}>
-                                {p.nombre} (Cajas listas: {p.stockActual})
+                                {p.nombre} (En Freezer: {p.stockCongelador || 0} | Listas: {p.stockActual})
                               </option>
                             ))}
                         </optgroup>
-                      )}
-                    </select>
+                        {productos.some((p) => p.activo && p.esCombo) && (
+                          <optgroup label="🎁 Cajas / Combos Pre-Empacados (Fijos)">
+                            {productos
+                              .filter((p) => p.activo && p.esCombo)
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.nombre} (Cajas listas: {p.stockActual})
+                                </option>
+                              ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-gray-700 mb-1">
+                        Cantidad
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={cantidadHornearDraft}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) =>
+                          setCantidadHornearDraft(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))
+                        }
+                        onBlur={() => {
+                          if (cantidadHornearDraft === '' || Number(cantidadHornearDraft) < 1) {
+                            setCantidadHornearDraft(1);
+                          }
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-krumly-chocolate outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          agregarItemATanda(
+                            itemsHorneado,
+                            setItemsHorneado,
+                            productoHorneadoDraftId,
+                            cantidadHornearDraft,
+                          )
+                        }
+                        disabled={!productoHorneadoDraftId || (Number(cantidadHornearDraft) || 0) <= 0}
+                        className="w-full px-3.5 py-2.5 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Agregar</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Lista de Galletas en esta Tanda de Horneado */}
+                  <div className="bg-gray-50/80 border border-gray-200 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                        Tanda de Horneado ({itemsHorneado.length} producto{itemsHorneado.length === 1 ? '' : 's'})
+                      </span>
+                      <span className="text-[11px] font-extrabold text-orange-700">
+                        Total: {itemsHorneado.reduce((s, i) => s + (Number(i.cantidad) || 0), 0)} uds
+                      </span>
+                    </div>
+
+                    {itemsHorneado.length === 0 ? (
+                      <p className="text-xs text-gray-400 text-center py-2">
+                        Agrega una o más galletas para hornear juntas.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {itemsHorneado.map((item, idx) => {
+                          const prod = productos.find((p) => p.id === item.productoId);
+                          return (
+                            <div
+                              key={item.productoId}
+                              className="bg-white border border-gray-200 rounded-xl px-3 py-2 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-krumly-chocolate truncate">
+                                  {prod?.nombre || 'Producto'}
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                  Freezer: {prod?.stockCongelador || 0} • Listas: {prod?.stockActual || 0}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center space-x-2 shrink-0">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  value={item.cantidad}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                                    setItemsHorneado((prev) =>
+                                      prev.map((row, i) => (i === idx ? { ...row, cantidad: val } : row)),
+                                    );
+                                  }}
+                                  onBlur={() => {
+                                    if (item.cantidad === '' || Number(item.cantidad) < 1) {
+                                      setItemsHorneado((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, cantidad: 1 } : row)),
+                                      );
+                                    }
+                                  }}
+                                  className="w-20 px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-bold text-center text-krumly-chocolate outline-none focus:ring-2 focus:ring-orange-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setItemsHorneado((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Quitar de la tanda"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Cantidad a Hornear <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={cantidadHornear}
-                      onChange={(e) => setCantidadHornear(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-krumly-chocolate outline-none focus:ring-2 focus:ring-orange-500"
-                      required
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-gray-700 mb-1">Notas u Ocasión</label>
                     <input
                       type="text"
@@ -737,6 +987,12 @@ export const ProduccionPage: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {errorSimHorneado && (
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
+                    {errorSimHorneado}
+                  </div>
+                )}
 
                 {/* Tarjetas de Verificación: Masas de Congelador & Cajas de Empaque */}
                 <div className="bg-orange-50/40 border border-orange-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -871,10 +1127,14 @@ export const ProduccionPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={procesandoHorneado || !simulacionHorneado?.puedoHornear}
+                  disabled={
+                    procesandoHorneado ||
+                    itemsHorneado.every((i) => (Number(i.cantidad) || 0) <= 0) ||
+                    !simulacionHorneado?.puedoHornear
+                  }
                   className="px-5 py-2.5 bg-krumly-red hover:bg-krumly-red-dark disabled:opacity-50 text-white text-xs font-extrabold rounded-xl shadow-md flex items-center space-x-2 transition-all cursor-pointer"
                 >
-                  {procesandoHorneado ? <span>Preparando...</span> : <span>¡Confirmar y Dejar Listo para Venta!</span>}
+                  {procesandoHorneado ? <span>Preparando...</span> : <span>¡Confirmar Tanda para Venta!</span>}
                 </button>
               </div>
             </form>
