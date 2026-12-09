@@ -91,6 +91,23 @@ export async function createPedidoApi(payload: CrearPedidoPayload): Promise<Pedi
   return await res.json();
 }
 
+export async function updatePedidoApi(id: string, payload: CrearPedidoPayload): Promise<Pedido> {
+  const res = await authFetch(`${API_URL}/pedidos/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const message = Array.isArray(errData.message)
+      ? errData.message.join(', ')
+      : errData.message || 'Error al actualizar el pedido';
+    throw new Error(message);
+  }
+
+  return await res.json();
+}
+
 export async function cambiarEstadoPedidoApi(id: string, estado: EstadoPedido): Promise<Pedido> {
   const res = await authFetch(`${API_URL}/pedidos/${id}/estado`, {
     method: 'PATCH',

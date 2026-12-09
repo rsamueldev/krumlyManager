@@ -9,6 +9,7 @@ import {
   fetchPedidosApi,
   Pedido,
   TipoEntrega,
+  updatePedidoApi,
 } from '../../services/pedidosService';
 import { fetchClientesApi, Cliente } from '../../services/clientesService';
 import { VentaPagoPayload } from '../../services/ventasService';
@@ -21,6 +22,7 @@ import {
   ClipboardList,
   CreditCard,
   DollarSign,
+  Edit3,
   MapPin,
   PackageCheck,
   Phone,
@@ -112,8 +114,9 @@ export const PedidosPage: React.FC = () => {
   // Modal Detalle
   const [pedidoDetalle, setPedidoDetalle] = useState<Pedido | null>(null);
 
-  // Modal Nuevo Pedido
+  // Modal Nuevo / Editar Pedido
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState<boolean>(false);
+  const [pedidoEditando, setPedidoEditando] = useState<Pedido | null>(null);
   const [clienteId, setClienteId] = useState<string>('');
   const [clienteNombre, setClienteNombre] = useState<string>('');
   const [clienteTelefono, setClienteTelefono] = useState<string>('');
@@ -173,6 +176,28 @@ export const PedidosPage: React.FC = () => {
     };
   }, [pedidos]);
 
+  // Resumen de unidades pedidas (pendiente + en_preparacion) para facilitar producción
+  const resumenProduccion = useMemo(() => {
+    const porProducir = pedidos.filter(
+      (p) => p.estado === 'pendiente' || p.estado === 'en_preparacion',
+    );
+    const mapa = new Map<string, { productoId: string; nombre: string; cantidad: number }>();
+    for (const ped of porProducir) {
+      for (const det of ped.detalles) {
+        const nombre = det.producto?.nombre || 'Producto';
+        const prev = mapa.get(det.productoId);
+        if (prev) {
+          prev.cantidad += det.cantidad;
+        } else {
+          mapa.set(det.productoId, { productoId: det.productoId, nombre, cantidad: det.cantidad });
+        }
+      }
+    }
+    const items = Array.from(mapa.values()).sort((a, b) => b.cantidad - a.cantidad);
+    const totalUnidades = items.reduce((s, i) => s + i.cantidad, 0);
+    return { items, totalUnidades, totalPedidos: porProducir.length };
+  }, [pedidos]);
+
   const pedidosFiltrados = useMemo(() => {
     return pedidos.filter((p) => {
       if (tab === 'activos') {
@@ -211,6 +236,7 @@ export const PedidosPage: React.FC = () => {
   };
 
   const abrirModalNuevo = () => {
+    setPedidoEditando(null);
     setErrorNuevo(null);
     setClienteId('');
     setClienteNombre('');
@@ -230,6 +256,27 @@ export const PedidosPage: React.FC = () => {
     setProdDraftId(activos[0]?.id || '');
     setCantDraft(1);
     setItemsNuevo([]);
+    setModalNuevoAbierto(true);
+  };
+
+  const abrirModalEditar = (pedido: Pedido) => {
+    setPedidoEditando(pedido);
+    setErrorNuevo(null);
+    setClienteId(pedido.clienteId || '');
+    setClienteNombre(pedido.clienteNombre);
+    setClienteTelefono(pedido.clienteTelefono || '');
+    const d = new Date(pedido.fechaEntrega);
+    const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setFechaEntrega(localIso);
+    setTipoEntrega(pedido.tipoEntrega);
+    setDireccionEntrega(pedido.direccionEntrega || '');
+    setAbonoUsd(pedido.abonoUsd || 0);
+    setNotas(pedido.notas || '');
+    const activos = productos.filter((p) => p.activo);
+    setProdDraftId(activos[0]?.id || '');
+    setCantDraft(1);
+    setItemsNuevo(pedido.detalles.map((det) => ({ productoId: det.productoId, cantidad: det.cantidad })));
+    setPedidoDetalle(null);
     setModalNuevoAbierto(true);
   };
 
@@ -276,7 +323,7 @@ export const PedidosPage: React.FC = () => {
     setGuardandoNuevo(true);
     setErrorNuevo(null);
     try {
-      const creado = await createPedidoApi({
+      const payload = {
         clienteId: clienteId || undefined,
         clienteNombre: clienteNombre.trim(),
         clienteTelefono: clienteTelefono.trim() || undefined,
@@ -286,11 +333,28 @@ export const PedidosPage: React.FC = () => {
         abonoUsd: Number(abonoUsd) || 0,
         notas: notas.trim() || undefined,
         detalles: validDetalles,
-      });
+      };
 
-      setPedidos((prev) => [creado, ...prev].sort((a, b) => new Date(a.fechaEntrega).getTime() - new Date(b.fechaEntrega).getTime()));
-      setModalNuevoAbierto(false);
-      mostrarToast(`Pedido ${creado.codigoPedido} agendado correctamente.`);
+      if (pedidoEditando) {
+        const actualizado = await updatePedidoApi(pedidoEditando.id, payload);
+        setPedidos((prev) =>
+          prev
+            .map((p) => (p.id === actualizado.id ? actualizado : p))
+            .sort((a, b) => new Date(a.fechaEntrega).getTime() - new Date(b.fechaEntrega).getTime()),
+        );
+        setModalNuevoAbierto(false);
+        setPedidoEditando(null);
+        mostrarToast(`Pedido ${actualizado.codigoPedido} actualizado correctamente.`);
+      } else {
+        const creado = await createPedidoApi(payload);
+        setPedidos((prev) =>
+          [creado, ...prev].sort(
+            (a, b) => new Date(a.fechaEntrega).getTime() - new Date(b.fechaEntrega).getTime(),
+          ),
+        );
+        setModalNuevoAbierto(false);
+        mostrarToast(`Pedido ${creado.codigoPedido} agendado correctamente.`);
+      }
     } catch (err: any) {
       setErrorNuevo(err.message || 'Error al guardar el pedido.');
     } finally {
@@ -432,6 +496,36 @@ export const PedidosPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Resumen de Unidades Pedidas para Producción */}
+      {resumenProduccion.items.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-krumly-border shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <ChefHat className="w-4 h-4 text-cyan-700" />
+              <h2 className="text-xs font-bold text-krumly-chocolate uppercase tracking-wider">
+                Unidades Pedidas (Pendientes + En Preparación)
+              </h2>
+            </div>
+            <span className="text-xs font-extrabold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2.5 py-1 rounded-full">
+              Total: {resumenProduccion.totalUnidades} uds en {resumenProduccion.totalPedidos} pedido(s)
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {resumenProduccion.items.map((item) => (
+              <div
+                key={item.productoId}
+                className="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs flex items-center space-x-2"
+              >
+                <span className="font-semibold text-krumly-chocolate">{item.nombre}</span>
+                <span className="px-2 py-0.5 bg-krumly-chocolate text-white rounded-md font-extrabold text-[11px]">
+                  {item.cantidad}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filtros y Buscador */}
       <div className="bg-white rounded-2xl p-4 border border-krumly-border shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
@@ -742,6 +836,16 @@ export const PedidosPage: React.FC = () => {
               )}
 
               <div className="flex items-center space-x-2">
+                {pedidoDetalle.estado !== 'pagado' && pedidoDetalle.estado !== 'cancelado' && (
+                  <button
+                    type="button"
+                    onClick={() => abrirModalEditar(pedidoDetalle)}
+                    className="px-3.5 py-2 border border-gray-300 bg-white hover:bg-gray-100 text-krumly-chocolate rounded-xl text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Editar</span>
+                  </button>
+                )}
                 {pedidoDetalle.estado === 'pendiente' && (
                   <button
                     type="button"
@@ -791,7 +895,9 @@ export const PedidosPage: React.FC = () => {
                 <div className="p-2 bg-krumly-red/10 text-krumly-red rounded-xl">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
-                <h3 className="font-heading text-lg font-bold text-krumly-chocolate">Nuevo Pedido</h3>
+                <h3 className="font-heading text-lg font-bold text-krumly-chocolate">
+                  {pedidoEditando ? `Editar Pedido ${pedidoEditando.codigoPedido}` : 'Nuevo Pedido'}
+                </h3>
               </div>
               <button
                 onClick={() => setModalNuevoAbierto(false)}
@@ -1044,7 +1150,11 @@ export const PedidosPage: React.FC = () => {
                   disabled={guardandoNuevo || itemsNuevo.length === 0}
                   className="px-5 py-2 bg-krumly-red hover:bg-krumly-red-dark disabled:opacity-50 text-white rounded-xl text-xs font-extrabold cursor-pointer"
                 >
-                  {guardandoNuevo ? 'Guardando...' : 'Agendar Pedido'}
+                  {guardandoNuevo
+                    ? 'Guardando...'
+                    : pedidoEditando
+                    ? 'Guardar Cambios'
+                    : 'Agendar Pedido'}
                 </button>
               </div>
             </form>

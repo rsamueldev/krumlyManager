@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { EstadoPedido } from '@prisma/client';
 import { RolUsuario } from '../../domain/entities/usuario.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -26,6 +26,13 @@ export class PedidosController {
   async crear(@Req() req: any, @Body() body: CrearPedidoInput) {
     const usuarioId = req.user?.userId || req.user?.id || req.user?.sub;
     return this.pedidosService.crearPedido(usuarioId, body);
+  }
+
+  @Put(':id')
+  @UseGuards(RolesGuard)
+  @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
+  async actualizar(@Param('id') id: string, @Body() body: CrearPedidoInput) {
+    return this.pedidosService.actualizarPedido(id, body);
   }
 
   @Patch(':id/estado')

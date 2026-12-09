@@ -202,6 +202,104 @@ export class PrismaPedidosService {
     return this.mapPedido(created);
   }
 
+  async actualizarPedido(id: string, input: CrearPedidoInput) {
+    const existente = await this.prisma.pedido.findUnique({ where: { id } });
+    if (!existente) {
+      throw new NotFoundException('Pedido no encontrado.');
+    }
+    if (existente.estado === 'pagado' || existente.estado === 'cancelado') {
+      throw new BadRequestException(`No se puede editar un pedido que ya está ${existente.estado}.`);
+    }
+    if (!input.clienteNombre || !input.clienteNombre.trim()) {
+      throw new BadRequestException('El nombre del cliente es obligatorio.');
+    }
+    if (!input.fechaEntrega) {
+      throw new BadRequestException('La fecha de entrega es obligatoria.');
+    }
+    if (!Array.isArray(input.detalles) || input.detalles.length === 0) {
+      throw new BadRequestException('Debe agregar al menos un producto al pedido.');
+    }
+
+    const fechaEntregaDate = new Date(input.fechaEntrega);
+    if (isNaN(fechaEntregaDate.getTime())) {
+      throw new BadRequestException('La fecha de entrega no es válida.');
+    }
+
+    const productIds = Array.from(new Set(input.detalles.map((d) => d.productoId)));
+    const productosDb = await this.prisma.producto.findMany({
+      where: { id: { in: productIds } },
+    });
+    const prodMap = new Map(productosDb.map((p) => [p.id, p]));
+
+    let totalPedido = 0;
+    const detallesData = input.detalles.map((d) => {
+      const prod = prodMap.get(d.productoId);
+      if (!prod) {
+        throw new NotFoundException(`Producto con ID ${d.productoId} no encontrado.`);
+      }
+      const cantidad = Math.floor(Number(d.cantidad) || 0);
+      if (cantidad <= 0) {
+        throw new BadRequestException(`Cantidad inválida para ${prod.nombre}.`);
+      }
+      const precioUnitario =
+        d.precioUnitario !== undefined && Number(d.precioUnitario) > 0
+          ? Number(d.precioUnitario)
+          : Number(prod.precioVenta);
+      const subtotal = Number((precioUnitario * cantidad).toFixed(2));
+      totalPedido += subtotal;
+      return {
+        productoId: prod.id,
+        cantidad,
+        precioUnitario,
+        subtotal,
+      };
+    });
+
+    totalPedido = Number(totalPedido.toFixed(2));
+    const abonoUsd = Math.max(0, Math.min(totalPedido, Number(input.abonoUsd || 0)));
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.pedidoDetalle.deleteMany({ where: { pedidoId: id } });
+      return await tx.pedido.update({
+        where: { id },
+        data: {
+          clienteId: input.clienteId || null,
+          clienteNombre: input.clienteNombre.trim(),
+          clienteTelefono: input.clienteTelefono?.trim() || null,
+          fechaEntrega: fechaEntregaDate,
+          tipoEntrega: input.tipoEntrega || 'retiro',
+          direccionEntrega: input.direccionEntrega?.trim() || null,
+          totalPedido,
+          abonoUsd,
+          notas: input.notas?.trim() || null,
+          detalles: {
+            create: detallesData,
+          },
+        },
+        include: {
+          cliente: { select: { id: true, nombre: true, telefono: true } },
+          usuario: { select: { id: true, username: true } },
+          detalles: {
+            include: {
+              producto: {
+                select: {
+                  id: true,
+                  nombre: true,
+                  costoDirectoTotal: true,
+                  precioVenta: true,
+                  stockActual: true,
+                  esCombo: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    return this.mapPedido(updated);
+  }
+
   async cambiarEstado(id: string, nuevoEstado: EstadoPedido) {
     const pedido = await this.prisma.pedido.findUnique({ where: { id } });
     if (!pedido) {
