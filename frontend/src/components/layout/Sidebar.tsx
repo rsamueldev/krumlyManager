@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   ChefHat,
+  ClipboardList,
   Cookie,
   CookingPot,
   CreditCard,
@@ -35,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ colapsado, mobileOpen, onClose
     { to: '/inventario/categorias', label: 'Categorías', icon: FolderTree },
     { to: '/inventario/mermas', label: 'Mermas y Descartes', icon: Trash2 },
     { to: '/pos', label: 'Punto de Venta (POS)', icon: ShoppingCart },
+    { to: '/pedidos', label: 'Pedidos', icon: ClipboardList },
     { to: '/clientes', label: 'Clientes', icon: Users },
     { to: '/gastos', label: 'Gastos Operativos', icon: CreditCard },
     { to: '/configuracion', label: 'Configuración', icon: Settings },

@@ -66,6 +66,7 @@ model Usuario {
   mermas          Merma[]
   gastos          Gasto[]
   ventas          Venta[]
+  pedidos         Pedido[]
 
   @@map("usuarios")
 }
@@ -81,6 +82,7 @@ model Cliente {
   updatedAt DateTime? @updatedAt @map("updated_at") @db.Timestamp(6)
 
   ventas Venta[]
+  pedidos Pedido[]
 
   @@map("clientes")
 }
@@ -175,6 +177,7 @@ model Producto {
   lotesProduccion    LoteProduccion[]
   mermas             Merma[]
   ventaDetalles      VentaDetalle[]
+  pedidoDetalles     PedidoDetalle[]
   comboItems         ProductoComboItem[]       @relation("ComboPadre")
   componenteDeCombos ProductoComboItem[]       @relation("ComboHijo")
 
@@ -276,6 +279,7 @@ model Venta {
   usuario  Usuario        @relation(fields: [usuarioId], references: [id])
   detalles VentaDetalle[]
   pagos    VentaPago[]
+  pedido   Pedido?
 
   @@map("ventas")
 }
@@ -306,4 +310,57 @@ model VentaPago {
   venta Venta @relation(fields: [ventaId], references: [id], onDelete: Cascade)
 
   @@map("venta_pagos")
+}
+
+enum EstadoPedido {
+  pendiente
+  en_preparacion
+  listo
+  pagado
+  cancelado
+}
+
+enum TipoEntrega {
+  retiro
+  delivery
+}
+
+model Pedido {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigoPedido     String       @unique @map("codigo_pedido") @db.VarChar(20)
+  clienteId        String?      @map("cliente_id") @db.Uuid
+  clienteNombre    String       @map("cliente_nombre") @db.VarChar(120)
+  clienteTelefono  String?      @map("cliente_telefono") @db.VarChar(30)
+  fechaEntrega     DateTime     @map("fecha_entrega") @db.Timestamp(6)
+  tipoEntrega      TipoEntrega  @default(retiro) @map("tipo_entrega")
+  direccionEntrega String?      @map("direccion_entrega") @db.VarChar(255)
+  estado           EstadoPedido @default(pendiente)
+  totalPedido      Decimal      @map("total_pedido") @db.Decimal(10, 2)
+  abonoUsd         Decimal      @default(0.00) @map("abono_usd") @db.Decimal(10, 2)
+  notas            String?      @db.VarChar(500)
+  ventaId          String?      @unique @map("venta_id") @db.Uuid
+  usuarioId        String       @map("usuario_id") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?    @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  cliente  Cliente?        @relation(fields: [clienteId], references: [id])
+  usuario  Usuario         @relation(fields: [usuarioId], references: [id])
+  venta    Venta?          @relation(fields: [ventaId], references: [id])
+  detalles PedidoDetalle[]
+
+  @@map("pedidos")
+}
+
+model PedidoDetalle {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pedidoId       String  @map("pedido_id") @db.Uuid
+  productoId     String  @map("producto_id") @db.Uuid
+  cantidad       Int
+  precioUnitario Decimal @map("precio_unitario") @db.Decimal(10, 2)
+  subtotal       Decimal @db.Decimal(10, 2)
+
+  pedido   Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  @@map("pedido_detalles")
 }

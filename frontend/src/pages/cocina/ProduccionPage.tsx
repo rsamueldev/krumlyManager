@@ -707,11 +707,10 @@ export const ProduccionPage: React.FC = () => {
                       {simulacionAmasado.consumoInsumos.map((det) => (
                         <div
                           key={det.insumoId}
-                          className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-all ${
-                            det.suficiente
+                          className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-all ${det.suficiente
                               ? 'bg-white border-cyan-200 shadow-2xs'
                               : 'bg-red-50/90 border-red-300 shadow-xs'
-                          }`}
+                            }`}
                         >
                           <div className="min-w-0">
                             <h5 className="font-bold text-xs text-krumly-chocolate truncate">
@@ -1014,16 +1013,14 @@ export const ProduccionPage: React.FC = () => {
                           {simulacionHorneado.consumoCongelador.map((c) => (
                             <div
                               key={c.productoId}
-                              className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
-                                c.suficiente
+                              className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${c.suficiente
                                   ? 'bg-white border-orange-200 shadow-2xs'
                                   : 'bg-red-50/90 border-red-300 shadow-xs'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center space-x-2.5 min-w-0">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                  c.suficiente ? 'bg-cyan-50 text-cyan-700' : 'bg-red-100 text-red-700'
-                                }`}>
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${c.suficiente ? 'bg-cyan-50 text-cyan-700' : 'bg-red-100 text-red-700'
+                                  }`}>
                                   <Cookie className="w-4 h-4" />
                                 </div>
                                 <div className="truncate">
@@ -1072,11 +1069,10 @@ export const ProduccionPage: React.FC = () => {
                             {simulacionHorneado.consumoEmpaque.map((e) => (
                               <div
                                 key={e.insumoId}
-                                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
-                                  e.suficiente
+                                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${e.suficiente
                                     ? 'bg-white border-orange-200 shadow-2xs'
                                     : 'bg-red-50/90 border-red-300'
-                                }`}
+                                  }`}
                               >
                                 <div className="min-w-0">
                                   <h6 className="font-bold text-xs text-krumly-chocolate truncate">

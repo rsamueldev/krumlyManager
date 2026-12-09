@@ -13,6 +13,7 @@ import { CategoriasPage } from './pages/inventario/CategoriasPage';
 import { InsumosPage } from './pages/inventario/InsumosPage';
 import { MermasPage } from './pages/inventario/MermasPage';
 import { PosPage } from './pages/pos/PosPage';
+import { PedidosPage } from './pages/ventas/PedidosPage';
 import { ClientesPage } from './pages/ClientesPage';
 import { GastosPage } from './pages/GastosPage';
 import { ConfiguracionPage } from './pages/ConfiguracionPage';
@@ -110,6 +111,7 @@ export function App() {
                   <Route path="inventario/categorias" element={<CategoriasPage />} />
                   <Route path="inventario/mermas" element={<MermasPage />} />
                   <Route path="pos" element={<PosPage />} />
+                  <Route path="pedidos" element={<PedidosPage />} />
                   <Route path="clientes" element={<ClientesPage />} />
                   <Route path="gastos" element={<GastosPage />} />
                   <Route path="configuracion" element={<ConfiguracionPage />} />
