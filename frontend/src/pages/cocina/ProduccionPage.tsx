@@ -302,14 +302,6 @@ export const ProduccionPage: React.FC = () => {
     };
   }, [productos, historialLotes]);
 
-  const productoAmasadoObj = useMemo(() => {
-    return productos.find((p) => p.id === productoAmasadoId);
-  }, [productos, productoAmasadoId]);
-
-  const productoHorneadoObj = useMemo(() => {
-    return productos.find((p) => p.id === productoHorneadoId);
-  }, [productos, productoHorneadoId]);
-
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header Banner */}
