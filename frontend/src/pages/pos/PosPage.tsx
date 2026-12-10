@@ -424,13 +424,25 @@ export const PosPage: React.FC = () => {
                         {/* Desglose de sabores si es combo personalizado */}
                         {item.galletasSeleccionadas && item.galletasSeleccionadas.length > 0 && (
                           <div className="flex flex-wrap gap-1 pt-0.5">
-                            {item.galletasSeleccionadas.map((g, idx) => (
+                            {Object.values(
+                              item.galletasSeleccionadas.reduce<
+                                Record<string, { nombre: string; cantidad: number }>
+                              >((acc, g) => {
+                                if (!acc[g.producto.id]) {
+                                  acc[g.producto.id] = { nombre: g.producto.nombre, cantidad: 0 };
+                                }
+                                acc[g.producto.id].cantidad += 1;
+                                return acc;
+                              }, {}),
+                            ).map((grupo, idx) => (
                               <span
                                 key={idx}
                                 className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200/70 text-[9.5px] font-semibold"
                               >
                                 <Cookie className="w-2.5 h-2.5 text-purple-600" />
-                                <span>{g.producto.nombre}</span>
+                                <span>
+                                  {grupo.cantidad}x {grupo.nombre}
+                                </span>
                               </span>
                             ))}
                           </div>
