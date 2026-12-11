@@ -5,9 +5,11 @@ import {
   cambiarEstadoPedidoApi,
   cobrarPedidoApi,
   createPedidoApi,
+  entregarPedidoApi,
   EstadoPedido,
   fetchPedidosApi,
   Pedido,
+  registrarAbonoPedidoApi,
   TipoEntrega,
   updatePedidoApi,
 } from '../../services/pedidosService';
@@ -131,8 +133,10 @@ export const PedidosPage: React.FC = () => {
   const [guardandoNuevo, setGuardandoNuevo] = useState<boolean>(false);
   const [errorNuevo, setErrorNuevo] = useState<string | null>(null);
 
-  // Modal Cobrar / Convertir en Venta
+  // Modal Cobrar / Abonar / Convertir en Venta
   const [pedidoCobrar, setPedidoCobrar] = useState<Pedido | null>(null);
+  const [modoPago, setModoPago] = useState<'completo' | 'abono'>('completo');
+  const [montoAbonoInput, setMontoAbonoInput] = useState<number | ''>(0);
   const [metodoPago, setMetodoPago] = useState<VentaPagoPayload['metodoPago']>('pago_movil');
   const [referenciaPago, setReferenciaPago] = useState<string>('');
   const [cobrando, setCobrando] = useState<boolean>(false);
@@ -364,9 +368,28 @@ export const PedidosPage: React.FC = () => {
 
   const abrirModalCobro = (pedido: Pedido) => {
     setErrorCobro(null);
+    setModoPago('completo');
+    setMontoAbonoInput(pedido.saldoPendienteUsd || pedido.totalPedido);
     setMetodoPago('pago_movil');
     setReferenciaPago('');
     setPedidoCobrar(pedido);
+  };
+
+  const handleMarcarEntregado = async (pedido: Pedido) => {
+    setProcesandoId(pedido.id);
+    try {
+      const actualizado = await entregarPedidoApi(pedido.id);
+      setPedidos((prev) => prev.map((p) => (p.id === actualizado.id ? actualizado : p)));
+      if (pedidoDetalle?.id === actualizado.id) {
+        setPedidoDetalle(actualizado);
+      }
+      await refrescarProductos();
+      mostrarToast(`¡Pedido ${actualizado.codigoPedido} entregado!`);
+    } catch (err: any) {
+      mostrarToast(err.message || 'Error al marcar como entregado.', 'err');
+    } finally {
+      setProcesandoId(null);
+    }
   };
 
   const handleConfirmarCobro = async (e: React.FormEvent) => {
@@ -376,6 +399,23 @@ export const PedidosPage: React.FC = () => {
     setErrorCobro(null);
 
     try {
+      if (modoPago === 'abono') {
+        const monto = Number(montoAbonoInput) || 0;
+        if (monto <= 0) {
+          setErrorCobro('Ingresa un monto de abono válido.');
+          setCobrando(false);
+          return;
+        }
+        const actualizado = await registrarAbonoPedidoApi(pedidoCobrar.id, monto);
+        setPedidos((prev) => prev.map((p) => (p.id === actualizado.id ? actualizado : p)));
+        if (pedidoDetalle?.id === actualizado.id) {
+          setPedidoDetalle(actualizado);
+        }
+        setPedidoCobrar(null);
+        mostrarToast(`Abono registrado en ${actualizado.codigoPedido}.`);
+        return;
+      }
+
       const montoUsd = Number(pedidoCobrar.totalPedido);
       const esVes = metodoPago !== 'efectivo_usd';
       const pago: VentaPagoPayload = {
@@ -397,7 +437,7 @@ export const PedidosPage: React.FC = () => {
       }
       setPedidoCobrar(null);
       await refrescarProductos();
-      mostrarToast(`¡Pedido ${actualizado.codigoPedido} cobrado y registrado en Ventas!`);
+      mostrarToast(`¡Pago registrado en Ventas para ${actualizado.codigoPedido}!`);
     } catch (err: any) {
       setErrorCobro(err.message || 'Error al procesar el cobro del pedido.');
     } finally {
@@ -599,11 +639,18 @@ export const PedidosPage: React.FC = () => {
                         {pedido.clienteNombre}
                       </h3>
                     </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full border text-[10px] font-bold shrink-0 ${cfg.badgeClass}`}
-                    >
-                      {cfg.label}
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${cfg.badgeClass}`}
+                      >
+                        {cfg.label}
+                      </span>
+                      {pedido.ventaId && pedido.estado !== 'pagado' && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9.5px] font-extrabold">
+                          Pagado • Por entregar
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
@@ -685,14 +732,28 @@ export const PedidosPage: React.FC = () => {
                 {pedido.estado === 'listo' && (
                   <button
                     type="button"
+                    disabled={procesandoId === pedido.id}
                     onClick={(e) => {
                       e.stopPropagation();
-                      abrirModalCobro(pedido);
+                      if (pedido.ventaId) {
+                        handleMarcarEntregado(pedido);
+                      } else {
+                        abrirModalCobro(pedido);
+                      }
                     }}
-                    className="w-full py-2.5 px-3 bg-krumly-red hover:bg-krumly-red-dark text-white rounded-xl text-xs font-extrabold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
+                    className="w-full py-2.5 px-3 bg-krumly-red hover:bg-krumly-red-dark disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
                   >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Cobrar y Entregar</span>
+                    {pedido.ventaId ? (
+                      <>
+                        <PackageCheck className="w-4 h-4" />
+                        <span>Marcar Entregado</span>
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="w-4 h-4" />
+                        <span>Cobrar y Entregar</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -846,6 +907,18 @@ export const PedidosPage: React.FC = () => {
                     <span>Editar</span>
                   </button>
                 )}
+                {!pedidoDetalle.ventaId &&
+                  pedidoDetalle.estado !== 'pagado' &&
+                  pedidoDetalle.estado !== 'cancelado' && (
+                    <button
+                      type="button"
+                      onClick={() => abrirModalCobro(pedidoDetalle)}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Registrar Pago / Abono</span>
+                    </button>
+                  )}
                 {pedidoDetalle.estado === 'pendiente' && (
                   <button
                     type="button"
@@ -1204,31 +1277,76 @@ export const PedidosPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">Método de Pago</label>
-                <select
-                  value={metodoPago}
-                  onChange={(e) => setMetodoPago(e.target.value as VentaPagoPayload['metodoPago'])}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl font-semibold outline-none"
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModoPago('completo')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                    modoPago === 'completo'
+                      ? 'bg-krumly-chocolate text-white border-krumly-chocolate'
+                      : 'bg-gray-50 text-gray-600 border-gray-200'
+                  }`}
                 >
-                  <option value="pago_movil">Pago Móvil</option>
-                  <option value="efectivo_usd">Efectivo ($ USD)</option>
-                  <option value="efectivo_ves">Efectivo (Bs.)</option>
-                  <option value="transferencia">Transferencia</option>
-                  <option value="punto_venta">Punto de Venta</option>
-                </select>
+                  Pago Completo (Venta Hoy)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoPago('abono')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                    modoPago === 'abono'
+                      ? 'bg-krumly-chocolate text-white border-krumly-chocolate'
+                      : 'bg-gray-50 text-gray-600 border-gray-200'
+                  }`}
+                >
+                  Abono Parcial
+                </button>
               </div>
 
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">Referencia (opcional)</label>
-                <input
-                  type="text"
-                  value={referenciaPago}
-                  onChange={(e) => setReferenciaPago(e.target.value)}
-                  placeholder="Últimos 4-6 dígitos"
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl outline-none"
-                />
-              </div>
+              {modoPago === 'abono' ? (
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Monto del Abono ($ USD)</label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={montoAbonoInput}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      setMontoAbonoInput(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))
+                    }
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl font-bold outline-none"
+                    required
+                  />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Método de Pago</label>
+                    <select
+                      value={metodoPago}
+                      onChange={(e) => setMetodoPago(e.target.value as VentaPagoPayload['metodoPago'])}
+                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl font-semibold outline-none"
+                    >
+                      <option value="pago_movil">Pago Móvil</option>
+                      <option value="efectivo_usd">Efectivo ($ USD)</option>
+                      <option value="efectivo_ves">Efectivo (Bs.)</option>
+                      <option value="transferencia">Transferencia</option>
+                      <option value="punto_venta">Punto de Venta</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Referencia (opcional)</label>
+                    <input
+                      type="text"
+                      value={referenciaPago}
+                      onChange={(e) => setReferenciaPago(e.target.value)}
+                      placeholder="Últimos 4-6 dígitos"
+                      className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl outline-none"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="flex justify-end space-x-2 pt-2">
                 <button

@@ -122,6 +122,33 @@ export async function cambiarEstadoPedidoApi(id: string, estado: EstadoPedido): 
   return await res.json();
 }
 
+export async function registrarAbonoPedidoApi(id: string, montoUsd: number): Promise<Pedido> {
+  const res = await authFetch(`${API_URL}/pedidos/${id}/abono`, {
+    method: 'POST',
+    body: JSON.stringify({ montoUsd }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || 'Error al registrar el abono');
+  }
+
+  return await res.json();
+}
+
+export async function entregarPedidoApi(id: string): Promise<Pedido> {
+  const res = await authFetch(`${API_URL}/pedidos/${id}/entregar`, {
+    method: 'POST',
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || 'Error al marcar el pedido como entregado');
+  }
+
+  return await res.json();
+}
+
 export async function cobrarPedidoApi(id: string, pagos: VentaPagoPayload[]): Promise<Pedido> {
   const res = await authFetch(`${API_URL}/pedidos/${id}/cobrar`, {
     method: 'POST',

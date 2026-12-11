@@ -340,6 +340,97 @@ export class PrismaPedidosService {
     return this.mapPedido(updated);
   }
 
+  async registrarAbono(id: string, montoUsd: number) {
+    const pedido = await this.prisma.pedido.findUnique({ where: { id } });
+    if (!pedido) throw new NotFoundException('Pedido no encontrado.');
+    if (pedido.estado === 'pagado' || pedido.estado === 'cancelado') {
+      throw new BadRequestException(`No se puede abonar a un pedido ${pedido.estado}.`);
+    }
+    if (pedido.ventaId) {
+      throw new BadRequestException('Este pedido ya fue pagado en su totalidad.');
+    }
+    const abono = Number(montoUsd) || 0;
+    if (abono <= 0) {
+      throw new BadRequestException('El monto del abono debe ser mayor a cero.');
+    }
+
+    const total = Number(pedido.totalPedido);
+    const nuevoAbono = Math.min(total, Number((Number(pedido.abonoUsd) + abono).toFixed(2)));
+
+    const updated = await this.prisma.pedido.update({
+      where: { id },
+      data: { abonoUsd: nuevoAbono },
+      include: {
+        cliente: { select: { id: true, nombre: true, telefono: true } },
+        usuario: { select: { id: true, username: true } },
+        detalles: {
+          include: {
+            producto: {
+              select: {
+                id: true,
+                nombre: true,
+                costoDirectoTotal: true,
+                precioVenta: true,
+                stockActual: true,
+                esCombo: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return this.mapPedido(updated);
+  }
+
+  async marcarEntregado(id: string) {
+    const pedido = await this.prisma.pedido.findUnique({
+      where: { id },
+      include: { detalles: true },
+    });
+    if (!pedido) throw new NotFoundException('Pedido no encontrado.');
+    if (!pedido.ventaId) {
+      throw new BadRequestException('El pedido debe estar pagado antes de marcarlo como entregado.');
+    }
+    if (pedido.estado === 'pagado') {
+      throw new BadRequestException('Este pedido ya fue entregado.');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      for (const d of pedido.detalles) {
+        await tx.producto.update({
+          where: { id: d.productoId },
+          data: { stockActual: { decrement: d.cantidad } },
+        });
+      }
+
+      return await tx.pedido.update({
+        where: { id },
+        data: { estado: 'pagado' },
+        include: {
+          cliente: { select: { id: true, nombre: true, telefono: true } },
+          usuario: { select: { id: true, username: true } },
+          detalles: {
+            include: {
+              producto: {
+                select: {
+                  id: true,
+                  nombre: true,
+                  costoDirectoTotal: true,
+                  precioVenta: true,
+                  stockActual: true,
+                  esCombo: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    return this.mapPedido(updated);
+  }
+
   async cobrarPedido(id: string, usuarioId: string, input: CobrarPedidoInput) {
     const pedido = await this.prisma.pedido.findUnique({
       where: { id },
@@ -349,7 +440,7 @@ export class PrismaPedidosService {
     if (!pedido) {
       throw new NotFoundException('Pedido no encontrado.');
     }
-    if (pedido.estado === 'pagado') {
+    if (pedido.ventaId || pedido.estado === 'pagado') {
       throw new BadRequestException('Este pedido ya fue cobrado y convertido en venta.');
     }
     if (pedido.estado === 'cancelado') {
@@ -361,6 +452,7 @@ export class PrismaPedidosService {
 
     const totalVenta = Number(pedido.totalPedido);
     const codigoVenta = `VNT-${Date.now().toString().slice(-6)}`;
+    const yaEstabaListo = pedido.estado === 'listo';
 
     const updated = await this.prisma.$transaction(
       async (tx) => {
@@ -391,17 +483,21 @@ export class PrismaPedidosService {
           },
         });
 
-        for (const d of pedido.detalles) {
-          await tx.producto.update({
-            where: { id: d.productoId },
-            data: { stockActual: { decrement: d.cantidad } },
-          });
+        // Solo descontar stock de venta si el pedido ya estaba listo para entregar
+        if (yaEstabaListo) {
+          for (const d of pedido.detalles) {
+            await tx.producto.update({
+              where: { id: d.productoId },
+              data: { stockActual: { decrement: d.cantidad } },
+            });
+          }
         }
 
         return await tx.pedido.update({
           where: { id },
           data: {
-            estado: 'pagado',
+            estado: yaEstabaListo ? 'pagado' : pedido.estado,
+            abonoUsd: totalVenta,
             ventaId: venta.id,
           },
           include: {

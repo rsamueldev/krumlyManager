@@ -42,6 +42,20 @@ export class PedidosController {
     return this.pedidosService.cambiarEstado(id, body.estado);
   }
 
+  @Post(':id/abono')
+  @UseGuards(RolesGuard)
+  @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
+  async registrarAbono(@Param('id') id: string, @Body() body: { montoUsd: number }) {
+    return this.pedidosService.registrarAbono(id, body.montoUsd);
+  }
+
+  @Post(':id/entregar')
+  @UseGuards(RolesGuard)
+  @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
+  async entregar(@Param('id') id: string) {
+    return this.pedidosService.marcarEntregado(id);
+  }
+
   @Post(':id/cobrar')
   @UseGuards(RolesGuard)
   @Roles(RolUsuario.ADMIN, RolUsuario.CAJERO)
